@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-zinc-950 text-sm text-zinc-200 antialiased;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex h-8 items-center justify-center gap-2 rounded border border-zinc-700 bg-zinc-800 px-2 text-xs text-zinc-100 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply border-amber-600 bg-amber-600 text-zinc-950 hover:bg-amber-500;
+  }
+  .btn-active {
+    @apply border-amber-500 bg-zinc-900 text-amber-300;
+  }
+  .field {
+    @apply h-8 w-full rounded border border-zinc-700 bg-zinc-900 px-2 text-xs text-zinc-100 outline-none focus:border-amber-500;
+  }
+  .panel-title {
+    @apply text-xs font-semibold uppercase tracking-wide text-zinc-400;
+  }
+  .section {
+    @apply flex flex-col gap-2 border-b border-zinc-800 p-4;
+  }
+}
