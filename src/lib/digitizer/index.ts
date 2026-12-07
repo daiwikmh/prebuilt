@@ -4,7 +4,7 @@ import type { SceneNode } from "@/lib/scene/types";
 
 export const DEFAULT_WALL_HEIGHT = 3.0;
 export const DEFAULT_SCALE_M_PER_PX = 0.02;
-export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 const MIN_THICKNESS = 0.1;
 const FLOOR_THICKNESS = 0.1;
 
@@ -134,7 +134,8 @@ export async function callDigitizer(
   const response = await fetch(`${baseUrl}/digitize`, {
     method: "POST",
     body: form,
-    signal: AbortSignal.timeout(50_000),
+    headers: process.env.DIGITIZER_TOKEN ? { "x-digitizer-token": process.env.DIGITIZER_TOKEN } : undefined,
+    signal: AbortSignal.timeout(58_000),
   });
   if (!response.ok) {
     const detail = await response.json().catch(() => ({}));
