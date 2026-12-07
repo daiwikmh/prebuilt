@@ -1,0 +1,7 @@
+node_modules
+.next
+docs
+services/digitizer/.venv
+.env
+.env.*
+!.env.example
