@@ -60,17 +60,10 @@ export const createRemoteRepo = (url: string, key: string): Repo => {
       return data.user ? toUser(data.user) : null;
     },
 
-    async signUp(email, password) {
-      const { data, error } = await db.auth.signUp({ email, password });
+    async signInGuest() {
+      const { data, error } = await db.auth.signInAnonymously();
       fail(error);
-      if (!data.user || !data.session) throw new Error("Check your email to confirm the account");
-      return toUser(data.user);
-    },
-
-    async signIn(email, password) {
-      const { data, error } = await db.auth.signInWithPassword({ email, password });
-      fail(error);
-      if (!data.user) throw new Error("Sign in failed");
+      if (!data.user) throw new Error("Guest sign in failed");
       return toUser(data.user);
     },
 

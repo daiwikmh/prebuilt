@@ -23,8 +23,7 @@ export interface SceneVersion {
 export interface Repo {
   mode: "local" | "supabase";
   getUser(): Promise<User | null>;
-  signUp(email: string, password: string): Promise<User>;
-  signIn(email: string, password: string): Promise<User>;
+  signInGuest(): Promise<User>;
   signOut(): Promise<void>;
   listProjects(): Promise<Project[]>;
   getProject(id: string): Promise<Project | null>;

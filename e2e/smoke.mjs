@@ -11,33 +11,11 @@ const step = (name) => console.log("ok:", name);
 
 await page.goto(`${base}/dashboard`);
 await page.waitForURL("**/login");
-await page.getByLabel("Email").fill("a@example.com");
-await page.getByLabel("Password").fill("rightpass1");
-await page.getByText("No account? Register").click();
-await page.getByRole("button", { name: "Register" }).click();
-await page.getByRole("heading", { name: "Projects" }).waitFor();
-step("register redirects to dashboard (TC-01)");
+step("dashboard redirects guests to login");
 
-await page.evaluate(() => localStorage.removeItem("avs:session"));
-await page.goto(`${base}/login`);
-await page.getByLabel("Email").fill("a@example.com");
-await page.getByLabel("Password").fill("wrongpass1");
-await page.getByRole("button", { name: "Log in" }).click();
-await page.getByText("Invalid email or password").waitFor();
-step("wrong password shows error (TC-02)");
-
-await page.getByLabel("Password").fill("rightpass1");
-await page.getByRole("button", { name: "Log in" }).click();
+await page.getByRole("button", { name: "Continue as guest" }).click();
 await page.getByRole("heading", { name: "Projects" }).waitFor();
-step("login with correct password");
-
-await page.evaluate(() => localStorage.removeItem("avs:session"));
-await page.goto(`${base}/login`);
-await page.getByLabel("Email").fill("anyone@anywhere.test");
-await page.getByLabel("Password").fill("whatever1");
-await page.getByRole("button", { name: "Log in" }).click();
-await page.getByRole("heading", { name: "Projects" }).waitFor();
-step("unknown email signs in");
+step("guest login reaches dashboard (TC-01)");
 
 await page.getByLabel("Project title").fill("Test House");
 await page.getByRole("button", { name: "New Design" }).click();

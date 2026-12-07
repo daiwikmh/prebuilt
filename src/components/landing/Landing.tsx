@@ -218,7 +218,7 @@ export function Landing() {
             </div>
             <div className="lp-nav-right">
               <Link href="/login" className="lp-signin">
-                Sign In
+                Guest login
               </Link>
               <Link href="/dashboard" className="lp-cta">
                 Open Studio

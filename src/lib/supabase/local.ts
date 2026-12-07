@@ -1,11 +1,6 @@
 import type { SceneGraph } from "@/lib/scene/types";
 import type { Project, Repo, SceneVersion, User } from "./types";
 
-interface StoredUser extends User {
-  salt: string;
-  hash: string;
-}
-
 interface StoredProject extends Project {
   userId: string;
 }
@@ -17,12 +12,6 @@ const read = <T,>(key: string, fallback: T): T => {
 };
 const write = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
 const sceneKey = (id: string) => `avs:scene:${id}`;
-
-const digest = async (salt: string, password: string) => {
-  const bytes = new TextEncoder().encode(salt + password);
-  const buf = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
-};
 
 const sessionUser = (): User | null => read<User | null>("avs:session", null);
 
@@ -43,26 +32,10 @@ export const localRepo: Repo = {
     return sessionUser();
   },
 
-  async signUp(email, password) {
-    const users = read<StoredUser[]>("avs:users", []);
-    const key = email.trim().toLowerCase();
-    if (users.some((u) => u.email === key)) throw new Error("Email already registered");
-    const salt = crypto.randomUUID();
-    const user: StoredUser = { id: crypto.randomUUID(), email: key, salt, hash: await digest(salt, password) };
-    write("avs:users", [...users, user]);
-    const session = { id: user.id, email: user.email };
-    write("avs:session", session);
-    return session;
-  },
-
-  async signIn(email, password) {
-    const key = email.trim().toLowerCase();
-    const user = read<StoredUser[]>("avs:users", []).find((u) => u.email === key);
-    if (!user) return this.signUp(email, password);
-    if (user.hash !== (await digest(user.salt, password))) {
-      throw new Error("Invalid email or password");
-    }
-    const session = { id: user.id, email: user.email };
+  async signInGuest() {
+    const id = localStorage.getItem("avs:guest") ?? crypto.randomUUID();
+    localStorage.setItem("avs:guest", id);
+    const session = { id, email: "guest" };
     write("avs:session", session);
     return session;
   },

@@ -13,10 +13,7 @@ const step = (name) => console.log("ok:", name);
 const state = () => page.evaluate(() => window.__scene.getState());
 
 await page.goto(`${base}/login`);
-await page.getByText("No account? Register").click();
-await page.getByLabel("Email").fill(`t${Date.now()}@example.com`);
-await page.getByLabel("Password").fill("secret123");
-await page.getByRole("button", { name: "Register" }).click();
+await page.getByRole("button", { name: "Continue as guest" }).click();
 await page.getByRole("heading", { name: "Projects" }).waitFor();
 await page.getByLabel("Project title").fill("Tools");
 await page.getByRole("button", { name: "New Design" }).click();

@@ -51,7 +51,7 @@ export function Dashboard() {
           <h1 className="text-lg font-semibold text-zinc-400">Projects</h1>
         </div>
         <div className="flex items-center gap-4">
-          <span className="text-xs text-zinc-400">{user.email}</span>
+          <span className="text-xs text-zinc-400">{user.email || "guest"}</span>
           <button
             className="btn"
             onClick={async () => {
