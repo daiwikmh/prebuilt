@@ -9,7 +9,7 @@ export async function recordExportJob(args: {
   mime: string;
 }): Promise<void> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key || !args.authorization || !args.sceneId) return;
   const client = createClient(url, key, {
     global: { headers: { Authorization: args.authorization } },
