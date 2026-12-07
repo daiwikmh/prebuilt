@@ -58,8 +58,10 @@ export function openingNodes(args: {
   wallHeight: number;
   wallMaterialId: string;
   source: NodeSource;
+  baseY?: number;
 }): SceneNode[] {
   const { id, kind, centre, yaw, width, thickness, wallHeight, source } = args;
+  const base = args.baseY ?? 0;
   const sill = kind === "window" ? WINDOW_SILL : 0;
   const height = kind === "window" ? WINDOW_HEIGHT : DOOR_HEIGHT;
   const top = sill + height;
@@ -77,7 +79,7 @@ export function openingNodes(args: {
       layerId: LAYERS.openings,
       materialId: kind === "window" ? "mat-glass" : "mat-timber",
       transform: {
-        position: [centre[0], sill + height / 2, centre[1]],
+        position: [centre[0], base + sill + height / 2, centre[1]],
         rotation: [0, yaw, 0],
         scale: [1, 1, 1],
       },
@@ -95,8 +97,8 @@ export function openingNodes(args: {
       source,
       baseY,
     });
-  if (sill > 0) nodes.push(filler("sill", 0, sill));
-  if (wallHeight - top > 0.05) nodes.push(filler("lintel", top, wallHeight - top));
+  if (sill > 0) nodes.push(filler("sill", base, sill));
+  if (wallHeight - top > 0.05) nodes.push(filler("lintel", base + top, wallHeight - top));
   return nodes;
 }
 

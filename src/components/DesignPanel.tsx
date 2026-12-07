@@ -14,8 +14,9 @@ const frameNodes = (nodes: z.infer<typeof sceneNodeSchema>[]) => {
   const zs = nodes.map((n) => n.transform.position[2]);
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
   const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
-  const r = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), 6);
-  bridge.flyTo({ position: [cx + r * 0.9, r * 0.8, cz + r * 0.9], target: [cx, 0, cz], fov: 50 });
+  const top = Math.max(...nodes.map((n) => n.transform.position[1]));
+  const r = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), top * 1.6, 6);
+  bridge.flyTo({ position: [cx + r * 0.9, r * 0.7 + top / 2, cz + r * 0.9], target: [cx, top / 3, cz], fov: 50 });
 };
 
 const generated = z.object({

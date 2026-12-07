@@ -159,7 +159,8 @@ export async function generateScene(llm: LlmClient, input: GenerateInput): Promi
       : undefined;
   const spec = await requestSpec(llm, hints, contextLine(input.existing, footprint));
   const solved = solveLayout(spec, { idPrefix: input.idPrefix, footprint });
-  const assumptions = [...(spec.assumptions ?? [])];
+  const stated = (a: string) => Number(/(\d+)\s*floors?\b/i.exec(a)?.[1] ?? spec.building.floors);
+  const assumptions = (spec.assumptions ?? []).filter((a) => stated(a) === spec.building.floors);
   if (hints.vague && !assumptions.length) assumptions.push(VAGUE_NOTE);
   assumptions.push(...solved.assumptions);
   return { nodes: solved.nodes, assumptions, spec };

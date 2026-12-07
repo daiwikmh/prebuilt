@@ -3,6 +3,9 @@ import { openingNodes, slabNode, wallNode, yawOf, type Point } from "./nodes";
 import type { RoomSpec, SceneSpec } from "./spec";
 
 const WALL_HEIGHT = 3.0;
+const SLAB_THICKNESS = 0.2;
+const LEVEL_HEIGHT = WALL_HEIGHT + SLAB_THICKNESS;
+const PUBLIC_TYPES = new Set(["living", "kitchen", "dining", "hall", "utility", "open"]);
 const EXTERIOR_THICKNESS = 0.23;
 const INTERIOR_THICKNESS = 0.12;
 const DOOR_WIDTH = 0.9;
@@ -209,25 +212,58 @@ function pointOnPiece(piece: Piece, t: number): Point {
   return piece.horizontal ? [t, piece.coord] : [piece.coord, t];
 }
 
-export function solveLayout(spec: SceneSpec, options: SolveOptions = {}): SolveResult {
-  const prefix = options.idPrefix ?? "ai";
-  const notes: string[] = [];
-  const exteriorMat = resolveMaterial(spec.materials?.exterior_wall, "mat-plaster", "exterior wall", notes);
-  const floorMat = resolveMaterial(spec.materials?.floor, "mat-timber", "floor", notes);
-  if (spec.building.floors > 1) {
-    notes.push(`Only the ground floor is generated; ${spec.building.floors} floors were requested.`);
+function assignLevels(rooms: RoomSpec[], floors: number, notes: string[]): RoomSpec[][] {
+  if (floors <= 1) return [orderByAdjacency(rooms)];
+  const shared = rooms.filter((r) => PUBLIC_TYPES.has(r.type));
+  const upstairs = rooms.filter((r) => !PUBLIC_TYPES.has(r.type));
+  const upper = Math.min(floors - 1, upstairs.length);
+  if (upper === 0 || !shared.length) {
+    notes.push(`Only the ground floor has rooms; ${floors} floors were requested.`);
+    return [orderByAdjacency(rooms)];
   }
+  if (upper < floors - 1) notes.push(`Only ${upper + 1} floors have rooms; ${floors} were requested.`);
+  const levels: RoomSpec[][] = [shared, ...Array.from({ length: upper }, () => [] as RoomSpec[])];
+  const levelOf = new Map<string, number>();
+  upstairs.forEach((room, i) => {
+    const parent = room.id.endsWith("-bath") ? levelOf.get(room.adjacent?.[0] ?? "") : undefined;
+    const level = parent ?? 1 + (i % upper);
+    levelOf.set(room.id, level);
+    levels[level].push(room);
+  });
+  return levels.map(orderByAdjacency);
+}
 
-  const rooms = orderByAdjacency(expandRooms(spec, notes));
+function footprintOf(rects: Rect[]): Footprint {
+  const x0 = Math.min(...rects.map((r) => r.x));
+  const y0 = Math.min(...rects.map((r) => r.y));
+  const x1 = Math.max(...rects.map((r) => r.x + r.w));
+  const y1 = Math.max(...rects.map((r) => r.y + r.d));
+  return { x: x0, z: y0, width: x1 - x0, depth: y1 - y0 };
+}
+
+interface LevelContext {
+  nextId: (tag: string) => string;
+  notes: string[];
+  exteriorMat: string;
+  floorMat: string;
+}
+
+function solveLevel(
+  spec: SceneSpec,
+  rooms: RoomSpec[],
+  level: number,
+  footprint: Footprint | undefined,
+  ctx: LevelContext,
+): { nodes: SceneNode[]; footprint: Footprint } {
+  const { nextId, notes, exteriorMat, floorMat } = ctx;
+  const baseY = level * LEVEL_HEIGHT;
   const packed = packRooms(rooms);
-  const rects = fitFootprint(packed.rects, packed.width, packed.depth, options.footprint);
+  const rects = fitFootprint(packed.rects, packed.width, packed.depth, footprint);
   const rectById = new Map(rects.map((r) => [r.id, r]));
   const isOpen = (id: string) => rectById.get(id)!.type === "open";
 
   const pieces = buildPieces(rects).filter((p) => !p.owners.every(isOpen));
   const nodes: SceneNode[] = [];
-  let counter = 0;
-  const nextId = (tag: string) => `${prefix}-${tag}-${counter++}`;
   const thicknessOf = (p: Piece) => (p.owners.length === 1 ? EXTERIOR_THICKNESS : INTERIOR_THICKNESS);
   const wallMatOf = (p: Piece) => (p.owners.length === 1 ? exteriorMat : "mat-plaster");
 
@@ -256,6 +292,11 @@ export function solveLayout(spec: SceneSpec, options: SolveOptions = {}): SolveR
     if (!rect) continue;
     const onSide = pieces.filter((p) => p.owners.includes(opening.room) && sideOf(p, rect) === opening.wall && !p.hasOpening);
     const exterior = onSide.filter((p) => p.owners.length === 1);
+    if (opening.kind === "door" && level > 0) {
+      const inner = longest(onSide.filter((p) => p.owners.length === 2));
+      if (inner) place(inner, "door", opening.width ?? DOOR_WIDTH, `${opening.room} ${opening.wall}`);
+      continue;
+    }
     const pool = opening.kind === "window" ? exterior : exterior.length ? exterior : onSide;
     place(longest(pool.length ? pool : exteriorOf(opening.room).filter((p) => !p.hasOpening)), opening.kind, opening.width ?? (opening.kind === "door" ? DOOR_WIDTH : WINDOW_WIDTH), `${opening.room} ${opening.wall}`);
   }
@@ -276,7 +317,9 @@ export function solveLayout(spec: SceneSpec, options: SolveOptions = {}): SolveR
 
   const southMost = Math.max(...exteriorOf(first.id).filter((p) => p.horizontal).map((p) => p.coord), -Infinity);
   const entrance = exteriorOf(first.id).filter((p) => p.horizontal && p.coord === southMost && !p.hasOpening);
-  place(longest(entrance) ?? longest(exteriorOf(first.id).filter((p) => !p.hasOpening)), "door", DOOR_WIDTH, `entrance of ${first.id}`);
+  if (level === 0) {
+    place(longest(entrance) ?? longest(exteriorOf(first.id).filter((p) => !p.hasOpening)), "door", DOOR_WIDTH, `entrance of ${first.id}`);
+  }
 
   for (const room of rooms) {
     if (room.type === "open" || room.type === "hall") continue;
@@ -308,6 +351,7 @@ export function solveLayout(spec: SceneSpec, options: SolveOptions = {}): SolveR
           thickness,
           materialId: material,
           source: "ai",
+          baseY,
         }),
       );
     }
@@ -325,6 +369,7 @@ export function solveLayout(spec: SceneSpec, options: SolveOptions = {}): SolveR
           wallHeight: WALL_HEIGHT,
           wallMaterialId: material,
           source: "ai",
+          baseY,
         }),
       );
     }
@@ -345,7 +390,7 @@ export function solveLayout(spec: SceneSpec, options: SolveOptions = {}): SolveR
         type: "floor",
         polygon,
         thickness: 0.1,
-        baseY: 0,
+        baseY: level === 0 ? 0 : baseY + 0.02,
         materialId: open || wet ? "mat-stone" : floorMat,
         source: "ai",
       }),
@@ -356,8 +401,8 @@ export function solveLayout(spec: SceneSpec, options: SolveOptions = {}): SolveR
           id: nextId("roof"),
           type: "roof",
           polygon,
-          thickness: 0.2,
-          baseY: WALL_HEIGHT,
+          thickness: SLAB_THICKNESS,
+          baseY: baseY + WALL_HEIGHT,
           materialId: "mat-concrete",
           source: "ai",
         }),
@@ -365,5 +410,23 @@ export function solveLayout(spec: SceneSpec, options: SolveOptions = {}): SolveR
     }
   }
 
+  return { nodes, footprint: footprintOf(rects) };
+}
+
+export function solveLayout(spec: SceneSpec, options: SolveOptions = {}): SolveResult {
+  const prefix = options.idPrefix ?? "ai";
+  const notes: string[] = [];
+  const exteriorMat = resolveMaterial(spec.materials?.exterior_wall, "mat-plaster", "exterior wall", notes);
+  const floorMat = resolveMaterial(spec.materials?.floor, "mat-timber", "floor", notes);
+  let counter = 0;
+  const ctx: LevelContext = { nextId: (tag) => `${prefix}-${tag}-${counter++}`, notes, exteriorMat, floorMat };
+  const levels = assignLevels(expandRooms(spec, notes), spec.building.floors, notes);
+  const nodes: SceneNode[] = [];
+  let footprint = options.footprint;
+  levels.forEach((rooms, level) => {
+    const out = solveLevel(spec, rooms, level, footprint, ctx);
+    nodes.push(...out.nodes);
+    footprint = footprint ?? out.footprint;
+  });
   return { nodes, assumptions: notes };
 }

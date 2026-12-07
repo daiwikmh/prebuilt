@@ -84,4 +84,28 @@ describe("solveLayout", () => {
     expect(result.assumptions.some((a) => a.includes("unobtainium"))).toBe(true);
     expect(result.assumptions.some((a) => a.includes("ground floor"))).toBe(true);
   });
+
+  it("stacks requested floors with rooms split by level", () => {
+    const spec = sceneSpecSchema.parse({
+      building: { floors: 3, style: "modern", unit: "m" },
+      rooms: [
+        { id: "living", type: "living", area: 24 },
+        { id: "kitchen", type: "kitchen", area: 12 },
+        { id: "bed1", type: "bedroom", area: 14, attached_bath: true },
+        { id: "bed2", type: "bedroom", area: 14 },
+        { id: "study", type: "study", area: 10 },
+      ],
+    });
+    const result = solveLayout(spec, { idPrefix: "m" });
+    const levels = new Set(result.nodes.filter((n) => n.type === "roof").map((n) => Math.round(n.transform.position[1] * 10) / 10));
+    expect([...levels].sort((a, b) => a - b)).toEqual([3, 6.2, 9.4]);
+    const wallBases = new Set(result.nodes.filter((n) => n.type === "wall").map((n) => Math.round((n.transform.position[1] - Number(n.params.height) / 2) * 10) / 10));
+    expect(wallBases.has(0)).toBe(true);
+    expect(wallBases.has(3.2)).toBe(true);
+    expect(wallBases.has(6.4)).toBe(true);
+    expect(result.nodes.filter((n) => n.type === "door").length).toBeGreaterThanOrEqual(3);
+    expect(result.assumptions.some((a) => a.includes("requested"))).toBe(false);
+    const ids = result.nodes.map((n) => n.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
 });
